@@ -1,0 +1,283 @@
+/* Автономный стиль плеера 3D-тура mHome (Matterport-формат, без внешних зависимостей). */
+.mht-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  overflow: hidden;
+  background: #141c1f;
+  color: #f3f7f6;
+  font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mht-root * {
+  box-sizing: border-box;
+}
+.mht-stage {
+  position: absolute;
+  inset: 0;
+}
+.mht-gl,
+.mht-overlay,
+.mht-plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mht-gl {
+  background: radial-gradient(circle at 50% 35%, #243339 0%, #121a1d 100%);
+}
+.mht-overlay {
+  cursor: grab;
+  touch-action: none;
+}
+.mht-overlay.dragging {
+  cursor: grabbing;
+}
+.mht-overlay.pointer {
+  cursor: pointer;
+}
+.mht-plan {
+  background: #f5f7f5;
+  display: none;
+  cursor: default;
+}
+.mht-root.is-plan .mht-plan {
+  display: block;
+}
+.mht-root.is-plan .mht-gl,
+.mht-root.is-plan .mht-overlay {
+  display: none;
+}
+
+/* Верхняя панель режимов и статуса */
+.mht-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+  flex-wrap: wrap;
+}
+.mht-modes,
+.mht-meta {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 26, 29, 0.84);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.mht-mode-btn {
+  border: 0;
+  background: transparent;
+  color: #c5d4d1;
+  font: 600 12px/1.2 'Segoe UI', Arial, sans-serif;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.mht-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+.mht-mode-btn.active {
+  background: #2d7054;
+  color: #ffffff;
+}
+.mht-meta {
+  padding: 6px 11px;
+  font-size: 12px;
+  gap: 10px;
+}
+.mht-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(45, 112, 84, 0.35);
+  color: #9be7c4;
+  border: 1px solid rgba(155, 231, 196, 0.3);
+}
+.mht-badge.pending {
+  background: rgba(199, 138, 42, 0.25);
+  color: #f9d48b;
+  border-color: rgba(249, 212, 139, 0.35);
+}
+.mht-angles {
+  color: #b7c7c4;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mht-action-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef5f3;
+  font: 600 11px/1.2 'Segoe UI', Arial, sans-serif;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.mht-action-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.mht-dh-btn.active {
+  background: #2d7054;
+  border-color: #7cd4aa;
+  color: #ffffff;
+}
+.mht-dh-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Нижняя панель точек комнат */
+.mht-bottom {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  max-width: calc(100% - 270px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 4;
+}
+.mht-rooms {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: rgba(16, 26, 29, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 6px;
+}
+.mht-room-btn {
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d6e3e0;
+  font: 600 12px/1.2 'Segoe UI', Arial, sans-serif;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mht-room-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.mht-room-btn.active {
+  background: #2d7054;
+  border-color: #7cd4aa;
+  color: #ffffff;
+}
+.mht-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #53d79e;
+  flex: none;
+}
+.mht-dot.pending {
+  background: #f0b857;
+}
+.mht-hint {
+  pointer-events: none;
+  font-size: 11px;
+  color: rgba(226, 236, 234, 0.82);
+  background: rgba(16, 26, 29, 0.72);
+  padding: 5px 10px;
+  border-radius: 8px;
+  width: fit-content;
+}
+
+/* Миникарта в правом нижнем углу */
+.mht-minimap-box {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 236px;
+  background: rgba(250, 252, 250, 0.95);
+  border: 1px solid rgba(26, 46, 42, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+  z-index: 4;
+  transition: opacity 0.15s;
+}
+.mht-root.is-plan .mht-minimap-box {
+  display: none;
+}
+.mht-minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #eef3ef;
+  border-bottom: 1px solid #d8e2dc;
+  color: #213d35;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mht-minimap-head small {
+  color: #5d746b;
+  font-weight: 500;
+}
+.mht-minimap {
+  display: block;
+  width: 236px;
+  height: 176px;
+  cursor: pointer;
+}
+
+/* Всплывающая подсказка наведения */
+.mht-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(14, 24, 27, 0.92);
+  border: 1px solid rgba(124, 212, 170, 0.45);
+  color: #f4faf8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translate(-50%, -135%);
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .mht-minimap-box {
+    width: 170px;
+  }
+  .mht-minimap {
+    width: 170px;
+    height: 130px;
+  }
+  .mht-bottom {
+    max-width: calc(100% - 196px);
+  }
+  .mht-angles {
+    display: none;
+  }
+}

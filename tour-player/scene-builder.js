@@ -233,7 +233,16 @@
           return ring.some(function (start, index) {
             var end = ring[(index + 1) % ring.length];
             var dot = (b[0] - a[0]) * (end[0] - start[0]) + (b[1] - a[1]) * (end[1] - start[1]);
-            return dot < 0 && distPointSeg(a, start, end) < 0.03 && distPointSeg(b, start, end) < 0.03;
+            if (dot >= 0) return false;
+            if (distPointSeg(a, start, end) < 0.03 && distPointSeg(b, start, end) < 0.03) return true;
+            // На углу зазор поперёк и вдоль ребра измеряем отдельно.
+            var dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+            function nearCorner(p, corner) {
+              var x = p[0] - corner[0], y = p[1] - corner[1];
+              return Math.abs(x * dx + y * dy) < 0.03 * length &&
+                     Math.abs(x * dy - y * dx) < 0.03 * length;
+            }
+            return length > 0.12 && nearCorner(start, b) && nearCorner(end, a);
           });
         });
       });

@@ -598,7 +598,7 @@
           '<button type="button" class="mht-mode-btn" data-tour-mode="plan">2D-план</button>' +
         '</div>' +
         '<div class="mht-meta">' +
-          '<span class="mht-badge" data-role="badge">8K панорама</span>' +
+          '<span class="mht-badge" data-role="badge">Панорама 360°</span>' +
           '<button type="button" class="mht-action-btn mht-dh-btn" data-role="dhTextures" style="display:none" title="Переключить: Текстуры 360° / Чистый 3D-макет">Текстуры 360°</button>' +
           '<span class="mht-angles" data-role="status"></span>' +
           '<button type="button" class="mht-action-btn" data-role="reset">Сбросить вид</button>' +
@@ -719,6 +719,8 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var previous = state.textures[id];
+      if (previous && gl.deleteTexture) gl.deleteTexture(previous.tex);
       state.textures[id] = { tex: tex, width: w, height: h };
       if (state.textureOrder.indexOf(id) < 0) state.textureOrder.push(id);
       if (!state.userToggledDh) {
@@ -753,6 +755,7 @@
     function ensurePanoLoaded(point) {
       if (!point || !point.pano || state.textures[point.id] || state.loading[point.id]) return;
       state.loading[point.id] = true;
+      var requestedSource = point.pano;
       var srcPromise = point.panoScript ? loadScriptData(point) : Promise.resolve(point.pano);
       srcPromise.then(function (src) {
         return new Promise(function (resolve, reject) {
@@ -762,7 +765,7 @@
           im.src = src;
         });
       }).then(function (im) {
-        if (state.destroyed) return;
+        if (state.destroyed || requestedSource !== point.pano) return;
         uploadTexture(point.id, im);
         state.loading[point.id] = false;
         updateHUD();
@@ -822,7 +825,7 @@
         } else if (cur && cur.pano) {
           var loaded = state.textures[cur.id];
           badgeEl.className = 'mht-badge';
-          badgeEl.textContent = loaded ? (loaded.width >= 8000 ? '8K панорама' : '360° панорама') : 'Загрузка 8K...';
+          badgeEl.textContent = loaded ? (loaded.width >= 8000 ? '8K панорама' : '360° панорама') : 'Загрузка панорамы…';
           hintEl.textContent = 'Зажмите кнопку мыши для обзора, колесо для зума, клик по кольцу на полу или миникарте для шага.';
         } else {
           badgeEl.className = 'mht-badge pending';
@@ -1160,7 +1163,7 @@
     function frame(now) {
       if (state.destroyed) return;
       state.raf = requestAnimationFrame(frame);
-      renderFrameOnce(now);
+      if (!document.hidden && root.getBoundingClientRect().bottom > 0 && root.getBoundingClientRect().top < innerHeight) renderFrameOnce(now);
     }
 
     // Взаимодействие с 3D-холстом

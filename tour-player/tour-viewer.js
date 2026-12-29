@@ -427,17 +427,25 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       (scene.rooms || []).forEach(function (r) {
-        var c = mt.toCanvas(r.label);
+        var lp = r.label;
+        if (r.role === 'kitchen_living' && r.polys && r.polys[0]) lp = [3.75, 2.30];
+        var c = mt.toCanvas(lp);
+        // Сдвигаем подпись вниз, если она пересекается с точкой камеры в той же комнате
+        var nearPt = (tour.points || []).some(function (pt) {
+          var pc = mt.toCanvas([pt.pos[0], pt.pos[1]]);
+          return Math.hypot(pc[0] - c[0], pc[1] - c[1]) < 46;
+        });
+        var ly = nearPt ? c[1] + 34 : c[1];
         ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        ctx.fillText(r.name, c[0] + 1, c[1] + 1);
+        ctx.fillText(r.name, c[0] + 1, ly + 1);
         ctx.fillStyle = '#203832';
-        ctx.fillText(r.name, c[0], c[1]);
+        ctx.fillText(r.name, c[0], ly);
         if (showAreas && r.polys.length) {
           var area = r.polys.reduce(function (s, g) { return s + Scene.polygonArea(g); }, 0);
           ctx.font = '500 11px "Segoe UI", Arial, sans-serif';
           ctx.fillStyle = '#536c64';
-          ctx.fillText(area.toFixed(1) + ' м2', c[0], c[1] + 14);
+          ctx.fillText(area.toFixed(1) + ' м2', c[0], ly + 14);
         }
       });
       ctx.restore();
@@ -509,6 +517,7 @@
         pos: p.pos.slice(),
         yaw: cfg.startYawDeg != null ? cfg.startYawDeg * Core.DEG : p.yaw,
         centerAzimuth: azDeg * Core.DEG,
+        neighbors: Array.isArray(p.neighbors) ? p.neighbors.slice() : null,
         pano: hasPano ? (cfg.src || cfg.pano || cfg.dataScript) : null,
         panoScript: cfg.dataScript || null,
         panoKey: cfg.dataKey || p.id,
@@ -574,13 +583,24 @@
       bounds: scene.bounds,
       height: scene.height,
       startId: opts.startId || (points[0] && points[0].id),
-      dollhouseTextures: opts.dollhouseTextures != null ? !!opts.dollhouseTextures : anyPanoConfigured
+      dollhouseTextures: opts.dollhouseTextures != null ? !!opts.dollhouseTextures : false
     });
     tour.points.forEach(function (tp, idx) {
       tp.label = points[idx].label;
+      tp.neighbors = points[idx].neighbors;
       tp.panoScript = points[idx].panoScript;
       tp.panoKey = points[idx].panoKey;
     });
+
+    function getVisibleFloorPoints() {
+      var cur = tour.byId[tour.pointId];
+      var allowed = cur && Array.isArray(cur.neighbors) ? cur.neighbors : null;
+      return tour.points.filter(function (pt) {
+        if (pt.id === tour.pointId) return false;
+        if (allowed) return allowed.indexOf(pt.id) >= 0;
+        return true;
+      });
+    }
 
     container.innerHTML = '';
     var root = document.createElement('div');
@@ -723,9 +743,6 @@
       if (previous && gl.deleteTexture) gl.deleteTexture(previous.tex);
       state.textures[id] = { tex: tex, width: w, height: h };
       if (state.textureOrder.indexOf(id) < 0) state.textureOrder.push(id);
-      if (!state.userToggledDh) {
-        tour.setDollhouseTextures(true);
-      }
     }
 
     function loadScriptData(point) {
@@ -805,16 +822,11 @@
       var anyConfigured = tour.points.some(function (p) { return !!p.pano; });
       roomTitleEl.textContent = room ? room.name : (cur ? cur.name : '');
 
-      // Кнопка "Текстуры 360° / Чистый 3D-макет" в режиме Кукольного домика
+      // В режиме Кукольного домика показываем чистый архитектурный 3D-макет без проекционных артефактов
       if (tour.mode === 'dollhouse') {
-        dhTexBtn.style.display = '';
-        dhTexBtn.disabled = !anyConfigured && loadedCount === 0;
-        var texActive = tour.dollhouseTextures && (loadedCount > 0 || anyConfigured);
-        dhTexBtn.classList.toggle('active', texActive);
-        dhTexBtn.dataset.dhMode = texActive ? 'textured' : 'clean';
-        dhTexBtn.textContent = texActive ? 'Текстуры 360°' : 'Чистый 3D-макет';
+        dhTexBtn.style.display = 'none';
         badgeEl.className = 'mht-badge';
-        badgeEl.textContent = texActive ? 'Кукольный домик · Текстуры 360°' : 'Кукольный домик · Чистый 3D-макет';
+        badgeEl.textContent = 'Кукольный домик 3D';
         hintEl.textContent = 'Тяните для вращения 3D-квартиры, колесо для зума, клик по пину комнаты для входа.';
       } else {
         dhTexBtn.style.display = 'none';
@@ -1001,8 +1013,7 @@
       var showTooltip = false;
 
       if (rp.markers) {
-        tour.points.forEach(function (pt) {
-          if (pt.id === tour.pointId) return;
+        getVisibleFloorPoints().forEach(function (pt) {
           var center = Core.projectPoint([pt.pos[0], pt.pos[1], 0.015], tour.cam, w, h);
           if (!center) return;
           var hov = tour.hover === pt.id;
@@ -1040,7 +1051,7 @@
           octx.fill();
 
           if (hov) {
-            tooltipEl.textContent = pt.label + (ready ? ' · 8K' : ' · 3D-макет');
+            tooltipEl.textContent = pt.label + (ready ? ' · 360°' : ' · 3D-макет');
             tooltipEl.style.left = center[0] + 'px';
             tooltipEl.style.top = center[1] + 'px';
             tooltipEl.style.display = 'block';
@@ -1178,7 +1189,7 @@
     function pickFloorMarker(x, y) {
       var cw = root.clientWidth || 800, ch = root.clientHeight || 500;
       var ray = Core.rayFromScreen(x, y, cw, ch, tour.cam);
-      var others = tour.points.filter(function (p) { return p.id !== tour.pointId; });
+      var others = getVisibleFloorPoints();
       return Core.hitMarker(ray, others, 0.42, 0);
     }
 

@@ -2,22 +2,39 @@
 (()=>{
   const cfg=window.MHOME_CONTACTS||{};
   for(const button of all('[data-contact]')){
+    const key=button.dataset.contact;
+    const text=(cfg[key]||'').trim();
+    if(text){
+      button.hidden=false;
+      if(key==='phoneHref' && cfg.phoneDisplay){
+        const lbl=button.querySelector('[data-phone-label]');
+        if(lbl) lbl.textContent=cfg.phoneDisplay;
+      }
+    }else{
+      button.hidden=true;
+    }
     button.onclick=()=>{
-      const key=button.dataset.contact;
-      const text=(cfg[key]||'').trim();
-      const allowed=key==='telegramUrl'?['t.me','telegram.me']:['wa.me','api.whatsapp.com'];
-      if(text){
-        try{
-          const url=new URL(text);
-          if(url.protocol==='https:' && allowed.includes(url.hostname) && url.pathname.length>1){
-            window.open(url.href,'_blank','noopener,noreferrer');
+      const val=(cfg[key]||'').trim();
+      if(val){
+        if(key==='phoneHref'){
+          if(/^tel:\+?[0-9\-\(\)\s]+$/.test(val)){
+            window.location.href=val;
             return;
           }
-        }catch{}
+        }else{
+          const allowed=key==='telegramUrl'?['t.me','telegram.me']:['wa.me','api.whatsapp.com'];
+          try{
+            const url=new URL(val);
+            if(url.protocol==='https:' && allowed.includes(url.hostname) && url.pathname.length>1){
+              window.open(url.href,'_blank','noopener,noreferrer');
+              return;
+            }
+          }catch{}
+        }
       }
       const note=$('#note');
       note.hidden=false;
-      note.textContent=(key==='telegramUrl'?'Telegram. ':'WhatsApp. ')+(cfg.labelNote||'');
+      note.textContent=(key==='telegramUrl'?'Telegram. ':key==='whatsappUrl'?'WhatsApp. ':'Телефон. ')+(cfg.labelNote||'');
       note.scrollIntoView({block:'nearest'});
     };
   }
@@ -30,11 +47,13 @@
   const peach='#ffb575', cream='#fff4dc', sage='#9cc4b4';
   const phases=['Планировка · 37,8 м²','Реальный 3D-объём','Подбор отделки','Обзор изнутри 360°'];
   const styleNotes=[
-    ['Светлая древесина, скрытые линии, воздух','#eae5da','#c9aa87','#a59d91'],
-    ['Медовый дуб, травертин, мягкий текстиль','#d7c6ae','#b98d62','#77523c'],
-    ['Молдинги, латунь и дубовая ёлочка','#d4c7b9','#ad8444','#54463b']
+    ['Гостиная · дуб, букле, шторная ниша 3900 K','#eae5da','#cfad84','#51504d'],
+    ['Кухня-столовая · матовые фасады и встроенная техника','#e6dfd3','#cfad84','#4e4d49'],
+    ['Санузел · нейтральный свет 4000 K и керамогранит','#dbd9d2','#9c9a94','#51504d']
   ];
-  const scans=styles.map((s,i)=>{const img=new Image();img.src=view(i);return img;});
+  const zoneTitles=['Гостиная и рабочая зона','Кухня-столовая','Санузел'];
+  const zoneImgs=['views/hero-living.jpg','views/hero-kitchen.jpg','views/hero-bathroom.jpg'];
+  const scans=zoneImgs.map(src=>{const img=new Image();img.src=src;return img;});
   const roomAreas={};
   (bundle.apartment.rooms||[]).forEach(r=>{
     if(r&&r.id&&Number.isFinite(r.area_m2)) roomAreas[r.id]=r.area_m2.toFixed(1).replace('.',',')+' м²';
@@ -248,7 +267,7 @@
   function ensurePanoTexture(){
     if(!gl||panoReady||panoLoading||!window.mHomeLoadPanoSource) return;
     panoLoading=true;
-    const cfg=(styles[1]&&styles[1].panos&&styles[1].panos['pano-B'])||styles[0].panos['pano-B'];
+    const cfg=styles[0].panos['pano-B'];
     window.mHomeLoadPanoSource(cfg.src).then(src=>{
       const im=new Image();
       im.onload=()=>{
@@ -337,18 +356,14 @@
     }
     ctx.restore();
 
-    // 3. Контуры мебели из реального layout + актуальный Г-образный контур шкафов гардеробной
+    // 3. Контуры мебели из реального layout (включая Г-образный шкаф гардеробной)
     ctx.save();
     ctx.globalAlpha=zoneAlpha*0.92;
     (scene.items||[]).forEach(it=>{
       const aid=String(it.asset_id||'');
-      if(/WARDROBE/i.test(aid)) return;
       const fill=/RUG/.test(aid)?'rgba(255,255,255,0.05)':'rgba(255,244,220,0.13)';
       drawPoly(it.ring,fill,'rgba(255,244,220,0.40)',1.1);
     });
-    // Актуальный Г-образный шкаф до потолка в гардеробной R5 (с открытым центром для прохода и спотов)
-    drawPoly([[0.18,5.02],[1.82,5.02],[1.82,5.48],[0.18,5.48]],'rgba(255,244,220,0.16)','rgba(255,244,220,0.44)',1.1);
-    drawPoly([[0.18,5.48],[0.64,5.48],[0.64,6.54],[0.18,6.54]],'rgba(255,244,220,0.16)','rgba(255,244,220,0.44)',1.1);
     ctx.restore();
 
     // 4. Монолитные реальные стены: сначала внешний темный контур, затем единая чистая заливка без угловых линий перехлеста
@@ -545,7 +560,7 @@
     ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
     const activeStyle=x>W*0.46?n:(n+2)%3;
     ctx.textAlign='center';ctx.fillStyle=cream;ctx.font='600 40px Georgia, serif';
-    ctx.fillText(styles[activeStyle].title,W/2,H-152);
+    ctx.fillText(zoneTitles[activeStyle],W/2,H-152);
     ctx.fillStyle='rgba(255,244,220,0.84)';ctx.font='500 20px "Segoe UI", sans-serif';
     ctx.fillText(styleNotes[activeStyle][0],W/2,H-112);
     styleNotes[activeStyle].slice(1).forEach((color,idx)=>{
@@ -565,7 +580,7 @@
 
     if(gl&&eqProg&&panoReady&&panoTex){
       if(glCanvas) glCanvas.style.opacity='1';
-      const cfg=(styles[1]&&styles[1].panos&&styles[1].panos['pano-B'])||styles[0].panos['pano-B'];
+      const cfg=styles[0].panos['pano-B'];
       const basis=TourCore.cameraBasis(yaw,pitch);
       gl.viewport(0,0,W,H);
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
@@ -584,7 +599,7 @@
       gl.drawArrays(gl.TRIANGLES,0,6);
     }else{
       if(glCanvas) glCanvas.style.opacity='0';
-      if(scans[1]&&scans[1].naturalWidth) drawCover(scans[1]);
+      if(scans[0]&&scans[0].naturalWidth) drawCover(scans[0]);
     }
 
     const topSh=ctx.createLinearGradient(0,0,0,150);

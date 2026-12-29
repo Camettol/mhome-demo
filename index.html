@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#29261f">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' file: 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <title>mHome · 360°-туры для продаж новостроек</title>
@@ -20,7 +20,7 @@
 </defs></svg>
 <main>
 <section class="hero" id="home">
-<div class="photos" aria-hidden="true"><img src="views/hero-living.jpg" alt="" class="current"></div>
+<div class="photos" aria-hidden="true"><picture><source media="(max-width:820px)" srcset="views/mobile/hero-living.jpg"><img srcset="views/mobile/hero-living.jpg 1280w, views/hero-living.jpg 2560w" sizes="100vw" src="views/hero-living.jpg" fetchpriority="high" alt="" class="current"></picture></div>
 <header><a class="brand" href="#home"><svg><use href="#mark"/></svg>mHome</a>
 <nav><a href="#process">Как это работает</a><a href="#compare">Ключевые зоны</a><a href="#tour">Кейс 360°</a><a href="#formats">Форматы</a></nav>
 <a class="screen" href="#contacts">Связаться <svg><use href="#arrow"/></svg></a></header>

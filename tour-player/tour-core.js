@@ -314,7 +314,7 @@
     tour.zoom = function (delta) {
       if (tour.flight || tour.mode === 'plan') return;
       if (tour.mode === 'walk') {
-        tour.walkFov = clamp(tour.walkFov + delta * 0.04, 35, 100);
+        tour.walkFov = clamp(tour.walkFov + delta * 0.04, tour.zoomMin || 40, tour.zoomMax || 88);
         tour.cam.fovY = tour.walkFov;
       } else {
         orbit.dist = clamp(orbit.dist * (1 + delta * 0.0012), radius * 0.7 + 1, radius * 6 + 4);

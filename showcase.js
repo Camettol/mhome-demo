@@ -12,15 +12,26 @@ const heroZones=[
 ];
 let heroIdx=0, viewer, busy=false, pendingPoint;
 const msg=$('#message');
+function zonePhoto(url){
+  const picture=document.createElement('picture');
+  const source=document.createElement('source');
+  source.media='(max-width:820px)';
+  source.srcset=url.replace('views/','views/mobile/');
+  const img=new Image();
+  img.alt='';
+  picture.append(source,img);
+  img.src=url;
+  return picture;
+}
 
 for(const [i,z] of heroZones.entries()){
   if(i!==0){
-    const im=new Image();im.alt='';im.src=z.img;$('.photos').append(im);
+    $('.photos').append(zonePhoto(z.img));
   }
   $('.lines').append(document.createElement('span'));
   const card=document.createElement('button');
   card.className='card';
-  card.innerHTML='<img loading="lazy" src="'+z.img+'" alt="'+z.title+'"><small>Зона 0'+(i+1)+z.colors.map(c=>'<i style="background:'+c+'"></i>').join('')+'</small><h3>'+z.title+'</h3><span class="desc">'+z.desc+'</span><span class="open">Открыть в 360° ↗</span>';
+  card.innerHTML='<img loading="lazy" src="'+z.img.replace('views/','views/mobile/')+'" alt="'+z.title+'"><small>Зона 0'+(i+1)+z.colors.map(c=>'<i style="background:'+c+'"></i>').join('')+'</small><h3>'+z.title+'</h3><span class="desc">'+z.desc+'</span><span class="open">Открыть в 360° ↗</span>';
   card.onclick=()=>enter(z.id);
   $('.cards').append(card);
 }
@@ -75,13 +86,14 @@ async function loadTour(){
   msg.textContent='Загрузка панорам…';
   try{
     const panos={};
+    const initialYaw = matchMedia('(max-width:850px)').matches ? 207 : 65;
     for(const [id,p] of Object.entries(style.panos)){
-      panos[id]={...p,src:await source(p.src)};
-      if(id==='pano-B')panos[id].startYawDeg=65;
+      panos[id]={...p};
+      if(id==='pano-B')panos[id].startYawDeg=initialYaw;
     }
-    viewer=TourViewer.mount($('#tourRoot'),{scene,panos,startId:pendingPoint||'pano-B',dollhouseTextures:false});
+    viewer=TourViewer.mount($('#tourRoot'),{scene,panos,startId:pendingPoint||'pano-B',dollhouseTextures:false,resolveSource:source,roomNames:names});
     window.mHomeTour=viewer;
-    if(viewer.tour.pointId==='pano-B')viewer.tour.setView(65*Math.PI/180,-.14);
+    if(viewer.tour.pointId==='pano-B')viewer.tour.setView(initialYaw*Math.PI/180,-.14);
     pendingPoint=null;
     if(!$('.mht-gl').getContext('webgl')){viewer.destroy();viewer=null;throw Error('WebGL')}
     $('#stage').dataset.style=style.id;
@@ -121,7 +133,7 @@ function syncFull(){
 all('[data-full]').forEach(btn=>btn.onclick=async()=>{
   const target=btn.dataset.full==='page'?document.documentElement:$('#stage');
   if(document.fullscreenElement===target)return document.exitFullscreen();
-  if(!target.classList.contains('expanded') && target.requestFullscreen){
+  if(!target.classList.contains('expanded') && document.fullscreenEnabled && target.requestFullscreen && !matchMedia('(pointer:coarse)').matches){
     try{await target.requestFullscreen();return}catch{/* ignore */}
   }
   target.classList.toggle('expanded');

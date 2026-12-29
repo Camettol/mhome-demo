@@ -53,7 +53,7 @@
   ];
   const zoneTitles=['Гостиная и рабочая зона','Кухня-столовая','Санузел'];
   const zoneImgs=['views/hero-living.jpg','views/hero-kitchen.jpg','views/hero-bathroom.jpg'];
-  const scans=zoneImgs.map(src=>{const img=new Image();img.src=src;return img;});
+  const scans=zoneImgs.map(src=>{const img=new Image();img.src=src.replace('views/','views/mobile/');return img;});
   const roomAreas={};
   (bundle.apartment.rooms||[]).forEach(r=>{
     if(r&&r.id&&Number.isFinite(r.area_m2)) roomAreas[r.id]=r.area_m2.toFixed(1).replace('.',',')+' м²';
@@ -265,14 +265,14 @@
   }
 
   function ensurePanoTexture(){
-    if(!gl||panoReady||panoLoading||!window.mHomeLoadPanoSource) return;
+    if(!visible||!gl||panoReady||panoLoading||!window.mHomeLoadPanoSource) return;
     panoLoading=true;
     const cfg=styles[0].panos['pano-B'];
     window.mHomeLoadPanoSource(cfg.src).then(src=>{
       const im=new Image();
       im.onload=()=>{
-        if(!gl) return;
-        const maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096;
+        if(!gl||!visible||step!==3){panoLoading=false;return;}
+        const maxTex=Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE));
         let texSrc=im;
         if(im.naturalWidth>maxTex||im.naturalHeight>maxTex){
           const c=document.createElement('canvas');
@@ -663,6 +663,8 @@
     paint();
   }
   function tick(now){
+    if(!visible||document.hidden||!running) return;
+    if(last && now-last < 32){raf=requestAnimationFrame(tick);return;}
     if(last) elapsed+=Math.min(80,now-last);
     last=now;
     if(elapsed>=duration) show((step+1)%4);
@@ -671,6 +673,7 @@
   }
   function sync(){
     cancelAnimationFrame(raf);last=0;
+    if(!visible && panoTex){gl.deleteTexture(panoTex);panoTex=null;panoReady=false;}
     $('#play').textContent=running?'Ⅱ':'▶';
     $('#play').setAttribute('aria-label',running?'Пауза':'Воспроизвести');
     if(visible && running && !document.hidden) raf=requestAnimationFrame(tick);
@@ -679,6 +682,6 @@
   $('#play').onclick=()=>{running=!running;sync();};
   document.addEventListener('visibilitychange',sync);
   reduced.onchange=()=>{running=!reduced.matches;show(step);sync();};
-  new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync();},{threshold:0.2}).observe(studio||canvas);
+  new IntersectionObserver(([e])=>{visible=e.isIntersecting && e.intersectionRatio>=0.2;sync();},{threshold:0.2}).observe(studio||canvas);
   show(0);sync();
 })();

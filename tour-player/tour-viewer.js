@@ -1,6 +1,6 @@
 /* mHome 3D-тур (Matterport-формат, W6): автономный WebGL + Canvas плеер без внешних библиотек и сети.
    Работает через HTTP и HTTPS. Поддерживает:
-   - Прогулку 360° по всем помещениям квартиры (до 8+ сферических 8K-панорам);
+   - Прогулку 360° по всем помещениям квартиры (кэш до четырёх 8K или двух 4K);
    - Кукольный домик 3D с переключателем "Текстуры 360° / Чистый 3D-макет" и мульти-панорамной проекцией до 4 панорам;
    - Составную мебель, стеклянные перегородки (буфер glass) и полупрозрачные при перелете двери (буфер doors);
    - Полноэкранный 2D-план и миникарту с радаром обзора и жестким roll === 0. */
@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Core, Scene) {
   'use strict';
 
-  var MAX_PANOS = 8;
+  var MAX_PANOS = 4;
 
   var EQ_VS = 'attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }';
 
@@ -613,8 +613,8 @@
       '</div>' +
       '<div class="mht-top">' +
         '<div class="mht-modes" role="tablist" aria-label="Режимы просмотра">' +
-          '<button type="button" class="mht-mode-btn active" data-tour-mode="walk">Прогулка 360°</button>' +
-          '<button type="button" class="mht-mode-btn" data-tour-mode="dollhouse">Кукольный домик 3D</button>' +
+          '<button type="button" class="mht-mode-btn active" data-tour-mode="walk" aria-label="Прогулка 360°">360°</button>' +
+          '<button type="button" class="mht-mode-btn" data-tour-mode="dollhouse" aria-label="Кукольный домик 3D">3D-макет</button>' +
           '<button type="button" class="mht-mode-btn" data-tour-mode="plan">2D-план</button>' +
         '</div>' +
         '<div class="mht-meta">' +
@@ -651,8 +651,28 @@
     var pctx = planCanvas.getContext('2d');
     var mctx = miniCanvas.getContext('2d');
 
-    var gl = glCanvas.getContext('webgl', { alpha: false, antialias: true, preserveDrawingBuffer: true });
+    var gl = glCanvas.getContext('webgl', { alpha: false, antialias: true, preserveDrawingBuffer: false });
+    var maxTex = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0;
+    var mobile = matchMedia('(pointer: coarse)').matches ||
+      Math.min(screen.width, screen.height) <= 820 || navigator.deviceMemory <= 4;
+    var use8k = !mobile && maxTex >= 8192 && location.protocol !== 'file:';
+    var portrait;
+    function fitView() {
+      var narrow = root.clientWidth / Math.max(1, root.clientHeight) < 0.9;
+      if (portrait === narrow) return;
+      portrait = narrow;
+      tour.zoomMin = narrow ? 45 : 40;
+      tour.zoomMax = narrow ? 100 : 88;
+      tour.walkFov = narrow ? 84 : 70;
+      if (tour.mode === 'walk') {
+        tour.cam.fovY = tour.walkFov;
+        if (tour.flight) tour.flight.to.fovY = tour.walkFov;
+      }
+    }
+    fitView();
     var state = {
+      maxTex: maxTex, mobile: mobile, textureLimit: use8k ? MAX_PANOS : 2,
+      error: '', dirty: true,
       destroyed: false,
       raf: 0,
       textures: {},
@@ -696,40 +716,40 @@
       gpuMeshes.doors = createMeshBuffers(gl, scene.meshes.doors);
     }
 
+    function touchTexture(id) {
+      var index = state.textureOrder.indexOf(id);
+      if (index >= 0) state.textureOrder.splice(index, 1);
+      state.textureOrder.push(id);
+    }
+    function dispose(id) {
+      gl.deleteTexture(state.textures[id].tex);
+      delete state.textures[id];
+      state.textureOrder.splice(state.textureOrder.indexOf(id), 1);
+    }
     function uploadTexture(id, img) {
-      if (!gl || state.glLost) return;
-      // Если превышен лимит MAX_PANOS (8), мягко освобождаем самую старую неактивную текстуру
-      if (!state.textures[id] && state.textureOrder.length >= MAX_PANOS) {
-        for (var k = 0; k < state.textureOrder.length; k++) {
-          var oldId = state.textureOrder[k];
-          if (oldId !== tour.pointId && oldId !== id) {
-            if (state.textures[oldId] && state.textures[oldId].tex && gl.deleteTexture) {
-              gl.deleteTexture(state.textures[oldId].tex);
-            }
-            delete state.textures[oldId];
-            state.textureOrder.splice(k, 1);
-            break;
-          }
-        }
+      if (!gl || state.glLost) throw new Error('WebGL');
+      if (state.textures[id]) dispose(id);
+      if (state.textureOrder.length >= state.textureLimit) {
+        dispose(state.textureOrder.find(function (key) { return key !== tour.pointId; }));
       }
-      var maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
       var source = img;
       var w = img.naturalWidth || img.width || 4;
       var h = img.naturalHeight || img.height || 2;
       if (w > maxTex || h > maxTex || !isPow2(w) || !isPow2(h)) {
-        var targetW = Math.min(maxTex, isPow2(w) ? w : 4096);
-        var targetH = Math.min(maxTex, isPow2(h) ? h : 2048);
-        if (w > maxTex) {
-          targetW = maxTex;
-          targetH = Math.max(1, Math.round(h * (maxTex / w)));
-          if (!isPow2(targetH)) targetH = Math.min(maxTex, Math.pow(2, Math.round(Math.log2(targetH))));
+        var scale = Math.min(1, maxTex / Math.max(w, h));
+        function nearest(n) {
+          var down = Math.pow(2, Math.floor(Math.log2(Math.max(1, n))));
+          return down * 2 <= maxTex && n - down >= down / 2 ? down * 2 : down;
         }
+        var targetW = nearest(w * scale), targetH = nearest(h * scale);
         var c = document.createElement('canvas');
         c.width = targetW;
         c.height = targetH;
         var c2d = c.getContext('2d');
         if (c2d && c2d.drawImage) c2d.drawImage(img, 0, 0, targetW, targetH);
         source = c;
+        w = targetW;
+        h = targetH;
       }
       var tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -739,10 +759,12 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      var previous = state.textures[id];
-      if (previous && gl.deleteTexture) gl.deleteTexture(previous.tex);
+      if (gl.getError() !== gl.NO_ERROR) {
+        gl.deleteTexture(tex);
+        throw new Error('Не удалось разместить текстуру');
+      }
       state.textures[id] = { tex: tex, width: w, height: h };
-      if (state.textureOrder.indexOf(id) < 0) state.textureOrder.push(id);
+      touchTexture(id);
     }
 
     function loadScriptData(point) {
@@ -769,26 +791,62 @@
       });
     }
 
-    function ensurePanoLoaded(point) {
-      if (!point || !point.pano || state.textures[point.id] || state.loading[point.id]) return;
-      state.loading[point.id] = true;
-      var requestedSource = point.pano;
-      var srcPromise = point.panoScript ? loadScriptData(point) : Promise.resolve(point.pano);
-      srcPromise.then(function (src) {
-        return new Promise(function (resolve, reject) {
-          var im = new Image();
-          im.onload = function () { resolve(im); };
-          im.onerror = function () { reject(new Error('Ошибка декодирования панорамы ' + point.id)); };
-          im.src = src;
-        });
-      }).then(function (im) {
-        if (state.destroyed || requestedSource !== point.pano) return;
-        uploadTexture(point.id, im);
-        state.loading[point.id] = false;
-        updateHUD();
-      }).catch(function () {
-        state.loading[point.id] = false;
-      });
+    // Одно декодирование за раз. При быстрых нажатиях побеждает последняя цель.
+    var wanted = null, loading = false;
+    async function readPano(point, url) {
+      var src = point.panoScript ? await loadScriptData(point) :
+        opts.resolveSource ? await opts.resolveSource(url) : url;
+      var im = new Image();
+      im.src = src;
+      await im.decode();
+      return im;
+    }
+
+    async function pump() {
+      if (loading || !wanted || state.destroyed || !gl || state.glLost) return;
+      loading = true;
+      var id = wanted, point = tour.byId[id], cfg = panoMap[id] || {};
+      state.loading[id] = true;
+      try {
+        if (point.pano && !state.textures[id]) {
+          var low = cfg.src4k || point.pano;
+          var urls = use8k && cfg.src8k ? [cfg.src8k, low] : [low];
+          for (var url of urls) {
+            try {
+              var img = await readPano(point, url);
+              if (state.destroyed || wanted !== id) return;
+              uploadTexture(id, img);
+              break;
+            } catch (e) {
+              if (url === low || wanted !== id || state.destroyed) throw e;
+            }
+          }
+        }
+        if (wanted === id) {
+          if (state.textures[id]) touchTexture(id);
+          wanted = null;
+          if (id !== tour.pointId || tour.mode !== 'walk') tour.goTo(id, performance.now());
+        }
+      } catch (e) {
+        if (wanted === id) {
+          wanted = null;
+          state.error = 'Ошибка загрузки. Выберите комнату ещё раз';
+        }
+      } finally {
+        delete state.loading[id];
+        loading = false;
+        if (!state.destroyed) {
+          updateHUD();
+          if (wanted) pump();
+        }
+      }
+    }
+    function visit(id) {
+      if (!tour.byId[id]) return;
+      state.error = '';
+      wanted = id;
+      updateHUD();
+      pump();
     }
 
     function updateRoomButtons() {
@@ -801,17 +859,16 @@
         var dot = document.createElement('span');
         dot.className = 'mht-dot' + (pt.pano ? '' : ' pending');
         b.appendChild(dot);
-        b.appendChild(document.createTextNode(pt.label));
+        b.appendChild(document.createTextNode(opts.roomNames?.[pt.id] || pt.label));
         b.onclick = function () {
-          ensurePanoLoaded(pt);
-          tour.goTo(pt.id, performance.now());
-          updateHUD();
+          visit(pt.id);
         };
         roomsBar.appendChild(b);
       });
     }
 
     function updateHUD() {
+      redraw();
       root.classList.toggle('is-plan', tour.mode === 'plan');
       root.querySelectorAll('[data-tour-mode]').forEach(function (b) {
         b.classList.toggle('active', b.dataset.tourMode === tour.mode);
@@ -837,7 +894,7 @@
         } else if (cur && cur.pano) {
           var loaded = state.textures[cur.id];
           badgeEl.className = 'mht-badge';
-          badgeEl.textContent = loaded ? (loaded.width >= 8000 ? '8K панорама' : '360° панорама') : 'Загрузка панорамы…';
+          badgeEl.textContent = state.error || (wanted || !loaded ? 'Загрузка…' : loaded.width === 8192 && loaded.height === 4096 ? '8K панорама' : '360° панорама');
           hintEl.textContent = 'Зажмите кнопку мыши для обзора, колесо для зума, клик по кольцу на полу или миникарте для шага.';
         } else {
           badgeEl.className = 'mht-badge pending';
@@ -850,7 +907,13 @@
       var pitchDeg = Math.round(tour.cam.pitch / Core.DEG);
       statusEl.textContent = (cur ? cur.label : '') + ' · Азимут ' + yawDeg + '° · Наклон ' + pitchDeg + '° · Угол ' + Math.round(tour.cam.fovY) + '°';
       roomsBar.querySelectorAll('.mht-room-btn').forEach(function (b) {
-        b.classList.toggle('active', b.dataset.pointId === tour.pointId);
+        var active = b.dataset.pointId === tour.pointId;
+        if (active && !b.classList.contains('active')) {
+          var start = b.offsetLeft, end = start + b.offsetWidth;
+          if (start < roomsBar.scrollLeft || end > roomsBar.scrollLeft + roomsBar.clientWidth)
+            roomsBar.scrollLeft = start - (roomsBar.clientWidth - b.offsetWidth) / 2;
+        }
+        b.classList.toggle('active', active);
       });
     }
 
@@ -1128,6 +1191,7 @@
     }
 
     function renderFrameOnce(now) {
+      fitView();
       var wasFlight = !!tour.flight;
       tour.update(now);
       if (wasFlight && !tour.flight) updateHUD();
@@ -1171,14 +1235,37 @@
       if (tour.flight) updateHUD();
     }
 
+    // Обновление по движению, изменению размера и переходам. Статика не требует кадров.
+    var visible = true;
     function frame(now) {
       if (state.destroyed) return;
-      state.raf = requestAnimationFrame(frame);
-      if (!document.hidden && root.getBoundingClientRect().bottom > 0 && root.getBoundingClientRect().top < innerHeight) renderFrameOnce(now);
+      state.raf = 0;
+      if (!visible || document.hidden) return;
+      if (state.dirty || tour.flight) {
+        state.dirty = false;
+        renderFrameOnce(now);
+      }
+      if (tour.flight || state.dirty) redraw();
     }
-
-    // Взаимодействие с 3D-холстом
-    var pointer = null;
+    function redraw() {
+      state.dirty = true;
+      if (!state.destroyed && visible && !state.raf) state.raf = requestAnimationFrame(frame);
+    }
+    var resize = new ResizeObserver(redraw);
+    resize.observe(root);
+    var visibility = new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+      if (visible) redraw();
+    });
+    visibility.observe(root);
+    document.addEventListener('visibilitychange', redraw);
+    root.addEventListener('pointermove', redraw, true);
+    root.addEventListener('pointerleave', redraw, true);
+    var fingers = new Map(), pinchDistance = 0;
+    function span() {
+      var pts = Array.from(fingers.values());
+      return Math.max(1, Math.hypot(pts[0].lastX - pts[1].lastX, pts[0].lastY - pts[1].lastY));
+    }
     function pickPin(x, y) {
       for (var i = 0; i < tour.points.length; i++) {
         var r = tour.points[i]._pinRect;
@@ -1197,20 +1284,31 @@
       if (e.button !== 0) return;
       var rect = overlayCanvas.getBoundingClientRect();
       var x = e.clientX - rect.left, y = e.clientY - rect.top;
-      pointer = { id: e.pointerId, startX: x, startY: y, lastX: x, lastY: y, moved: false };
-      overlayCanvas.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { startX:x, startY:y, lastX:x, lastY:y, moved:false });
+      if (fingers.size >= 2) {
+        fingers.forEach(function (p) { p.moved = true; });
+        pinchDistance = span();
+      }
+      if (e.isTrusted) overlayCanvas.setPointerCapture(e.pointerId);
       overlayCanvas.classList.add('dragging');
     });
 
     overlayCanvas.addEventListener('pointermove', function (e) {
       var rect = overlayCanvas.getBoundingClientRect();
       var x = e.clientX - rect.left, y = e.clientY - rect.top;
-      if (pointer && pointer.id === e.pointerId) {
+      var pointer = fingers.get(e.pointerId);
+      if (pointer) {
         var dx = x - pointer.lastX, dy = y - pointer.lastY;
         if (Math.hypot(x - pointer.startX, y - pointer.startY) > 4) pointer.moved = true;
         pointer.lastX = x;
         pointer.lastY = y;
-        tour.drag(dx, dy);
+        if (fingers.size === 2) {
+          var dist = span();
+          var ratio = pinchDistance / dist;
+          var target = 2 * Math.atan(Math.tan(tour.walkFov * Core.DEG / 2) * ratio) / Core.DEG;
+          tour.zoom(tour.mode === 'walk' ? (target - tour.walkFov) / 0.04 : (ratio - 1) / 0.0012);
+          pinchDistance = dist;
+        } else if (fingers.size === 1) tour.drag(dx, dy);
         updateHUD();
         return;
       }
@@ -1231,33 +1329,32 @@
     });
 
     function finishPointer(e) {
-      if (!pointer || pointer.id !== e.pointerId) return;
+      var pointer = fingers.get(e.pointerId);
+      if (!pointer) return;
+      fingers.delete(e.pointerId);
+      if (fingers.size >= 2) pinchDistance = span();
       var wasMoved = pointer.moved;
       var x = pointer.lastX, y = pointer.lastY;
-      pointer = null;
-      overlayCanvas.classList.remove('dragging');
+      if (!fingers.size) overlayCanvas.classList.remove('dragging');
       try { overlayCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
-      if (!wasMoved && !tour.flight) {
+      if (e.type === 'pointerup' && !wasMoved && !tour.flight) {
         var rp = tour.renderParams();
         if (rp.pins) {
           var pin = pickPin(x, y);
           if (pin) {
-            ensurePanoLoaded(pin);
-            tour.goTo(pin.id, performance.now());
-            updateHUD();
+            visit(pin.id);
           }
         } else if (rp.markers) {
           var hit = pickFloorMarker(x, y);
           if (hit) {
-            ensurePanoLoaded(tour.byId[hit.id]);
-            tour.goTo(hit.id, performance.now());
-            updateHUD();
+            visit(hit.id);
           }
         }
       }
     }
     overlayCanvas.addEventListener('pointerup', finishPointer);
     overlayCanvas.addEventListener('pointercancel', finishPointer);
+    overlayCanvas.addEventListener('lostpointercapture', finishPointer);
     overlayCanvas.addEventListener('wheel', function (e) {
       e.preventDefault();
       tour.zoom(e.deltaY);
@@ -1283,9 +1380,7 @@
         var wp = mt.toWorld([e.clientX - rect.left, e.clientY - rect.top]);
         var hit = Core.nearestPoint(tour.points, wp, hitPx / mt.scale);
         if (hit) {
-          ensurePanoLoaded(hit);
-          tour.goTo(hit.id, performance.now());
-          updateHUD();
+          visit(hit.id);
         }
       });
     }
@@ -1294,7 +1389,9 @@
 
     root.querySelectorAll('[data-tour-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
+        wanted = null;
         tour.setMode(btn.dataset.tourMode, performance.now());
+        if (tour.mode === 'walk' && !state.textures[tour.pointId]) visit(tour.pointId);
         updateHUD();
       });
     });
@@ -1309,8 +1406,7 @@
       if (tour.mode === 'walk') {
         var cur = tour.byId[tour.pointId];
         tour.setView(cur.yaw, 0);
-        tour.walkFov = 70;
-        tour.cam.fovY = 70;
+        tour.walkFov = tour.cam.fovY = portrait ? 84 : 70;
       } else if (tour.mode === 'dollhouse') {
         tour.orbit.az = -Core.PI / 2 - 0.35;
         tour.orbit.elev = 45 * Core.DEG;
@@ -1329,21 +1425,14 @@
     initWebGL();
     updateRoomButtons();
     updateHUD();
-    // Сначала подгружаем стартовую панораму, затем остальные (до MAX_PANOS = 8)
-    var orderedPts = tour.points.slice().sort(function (a, b) {
-      return (a.id === tour.pointId ? -1 : 1) - (b.id === tour.pointId ? -1 : 1);
-    });
-    orderedPts.slice(0, MAX_PANOS).forEach(function (pt) {
-      if (pt.pano) ensurePanoLoaded(pt);
-    });
-    state.raf = requestAnimationFrame(frame);
+    visit(tour.pointId);
 
     return {
       tour: tour,
       scene: scene,
       state: state,
       setMode: function (m, now) { tour.setMode(m, now != null ? now : performance.now()); updateHUD(); },
-      goTo: function (id, now) { ensurePanoLoaded(tour.byId[id]); tour.goTo(id, now != null ? now : performance.now()); updateHUD(); },
+      goTo: visit,
       setDollhouseTextures: function (on) { state.userToggledDh = true; tour.setDollhouseTextures(on); updateHUD(); },
       toggleDollhouseTextures: function () { state.userToggledDh = true; var v = tour.toggleDollhouseTextures(); updateHUD(); return v; },
       getDollhouseTextures: function () { return tour.dollhouseTextures; },
@@ -1351,6 +1440,12 @@
       renderNow: function (now) { renderFrameOnce(now != null ? now : 0); },
       destroy: function () {
         state.destroyed = true;
+        resize.disconnect();
+        visibility.disconnect();
+        document.removeEventListener('visibilitychange', redraw);
+        Object.keys(state.textures).forEach(dispose);
+        if (fallbackTex) gl.deleteTexture(fallbackTex);
+        root.remove();
         if (state.raf) cancelAnimationFrame(state.raf);
       }
     };

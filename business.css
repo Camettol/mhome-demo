@@ -4,6 +4,7 @@ header .screen svg{transform:rotate(-40deg)}
 h1{font-size:clamp(55px,min(5.2vw,8.7vh),88px);margin:24px 0 16px}
 .intro p,#contacts p{color:#fffefa;font-size:clamp(17px,1.3vw,21px);line-height:1.55;max-width:47ch;margin:0 0 22px}
 .actions,.badges,.badges span,.outline,.actions button{display:flex;gap:12px;align-items:center}
+#contacts .actions{flex-wrap:wrap}
 .badges{gap:16px;margin-bottom:32px}
 .badges span{gap:6px;font-size:13px;font-weight:500}
 .badges svg{width:17px;color:#ffcb9c}

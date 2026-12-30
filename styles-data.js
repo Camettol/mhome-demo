@@ -55,5 +55,119 @@ window.TOUR_STYLES = [
         "src4k": "panos/S01/4k/pano-wardrobe.jpg"
       }
     }
+  },
+  {
+    "id": "S02",
+    "title": "Теплый джапанди",
+    "ready": true,
+    "panos": {
+      "pano-A": {
+        "centerAzimuthDeg": 120.08415121930983,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S02/8k/pano-A.jpg",
+        "src4k": "panos/S02/4k/pano-A.jpg",
+        "src": "panos/S02/4k/pano-A.jpg"
+      },
+      "pano-B": {
+        "centerAzimuthDeg": 304.88355874526167,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S02/8k/pano-B.jpg",
+        "src4k": "panos/S02/4k/pano-B.jpg",
+        "src": "panos/S02/4k/pano-B.jpg"
+      },
+      "pano-bathroom": {
+        "centerAzimuthDeg": 72.81429706794015,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S02/8k/pano-bathroom.jpg",
+        "src4k": "panos/S02/4k/pano-bathroom.jpg",
+        "src": "panos/S02/4k/pano-bathroom.jpg"
+      },
+      "pano-hallway": {
+        "centerAzimuthDeg": 20.17946573297236,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S02/8k/pano-hallway.jpg",
+        "src4k": "panos/S02/4k/pano-hallway.jpg",
+        "src": "panos/S02/4k/pano-hallway.jpg"
+      },
+      "pano-wardrobe": {
+        "centerAzimuthDeg": 279.6598996864327,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S02/8k/pano-wardrobe.jpg",
+        "src4k": "panos/S02/4k/pano-wardrobe.jpg",
+        "src": "panos/S02/4k/pano-wardrobe.jpg"
+      }
+    }
+  },
+  {
+    "id": "S04",
+    "title": "Скандинавский уют",
+    "ready": true,
+    "panos": {
+      "pano-A": {
+        "centerAzimuthDeg": 120.08415121930983,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S04/8k/pano-A.jpg",
+        "src4k": "panos/S04/4k/pano-A.jpg",
+        "src": "panos/S04/4k/pano-A.jpg"
+      },
+      "pano-B": {
+        "centerAzimuthDeg": 304.88355874526167,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S04/8k/pano-B.jpg",
+        "src4k": "panos/S04/4k/pano-B.jpg",
+        "src": "panos/S04/4k/pano-B.jpg"
+      },
+      "pano-bathroom": {
+        "centerAzimuthDeg": 72.81429706794015,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S04/8k/pano-bathroom.jpg",
+        "src4k": "panos/S04/4k/pano-bathroom.jpg",
+        "src": "panos/S04/4k/pano-bathroom.jpg"
+      },
+      "pano-hallway": {
+        "centerAzimuthDeg": 20.17946573297236,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S04/8k/pano-hallway.jpg",
+        "src4k": "panos/S04/4k/pano-hallway.jpg",
+        "src": "panos/S04/4k/pano-hallway.jpg"
+      },
+      "pano-wardrobe": {
+        "centerAzimuthDeg": 279.6598996864327,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S04/8k/pano-wardrobe.jpg",
+        "src4k": "panos/S04/4k/pano-wardrobe.jpg",
+        "src": "panos/S04/4k/pano-wardrobe.jpg"
+      }
+    }
   }
 ];

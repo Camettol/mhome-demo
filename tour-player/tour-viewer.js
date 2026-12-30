@@ -573,6 +573,7 @@
     opts = opts || {};
     var scene = opts.scene || (opts.glbBuffer ? Scene.fromGlb(opts.glbBuffer, opts) : Scene.fromApartment(opts.apartment, opts.layout, opts));
     var panoMap = opts.panos || {};
+    var selected = { id: opts.styleId || '', panos: panoMap };
     var points = makeTourPoints(scene, panoMap);
     var roomsById = {};
     (scene.rooms || []).forEach(function (r) { roomsById[r.id] = r; });
@@ -677,6 +678,7 @@
       raf: 0,
       textures: {},
       textureOrder: [],
+      styleId: selected.id,
       loading: {},
       userToggledDh: opts.dollhouseTextures != null,
       hoverPin: null,
@@ -716,6 +718,11 @@
       gpuMeshes.doors = createMeshBuffers(gl, scene.meshes.doors);
     }
 
+    // Одна очередь для всех комнат и стилей, включая полноэкранный режим.
+    function textureKey(pointId, styleId) {
+      return styleId ? styleId + '/' + pointId : pointId;
+    }
+    function activeKey(id) { return textureKey(id, state.styleId); }
     function touchTexture(id) {
       var index = state.textureOrder.indexOf(id);
       if (index >= 0) state.textureOrder.splice(index, 1);
@@ -730,7 +737,7 @@
       if (!gl || state.glLost) throw new Error('WebGL');
       if (state.textures[id]) dispose(id);
       if (state.textureOrder.length >= state.textureLimit) {
-        dispose(state.textureOrder.find(function (key) { return key !== tour.pointId; }));
+        dispose(state.textureOrder.find(function (key) { return key !== activeKey(tour.pointId); }));
       }
       var source = img;
       var w = img.naturalWidth || img.width || 4;
@@ -805,35 +812,46 @@
     async function pump() {
       if (loading || !wanted || state.destroyed || !gl || state.glLost) return;
       loading = true;
-      var id = wanted, point = tour.byId[id], cfg = panoMap[id] || {};
-      state.loading[id] = true;
+      var request = wanted, id = request.id, point = tour.byId[id];
+      var cfg = request.style.panos[id] || {};
+      var key = textureKey(id, request.style.id);
+      state.loading[key] = true;
       try {
-        if (point.pano && !state.textures[id]) {
-          var low = cfg.src4k || point.pano;
+        if (point.pano && !state.textures[key]) {
+          var low = cfg.src4k || cfg.src || point.pano;
           var urls = use8k && cfg.src8k ? [cfg.src8k, low] : [low];
           for (var url of urls) {
             try {
               var img = await readPano(point, url);
-              if (state.destroyed || wanted !== id) return;
-              uploadTexture(id, img);
+              if (state.destroyed || wanted !== request) return;
+              uploadTexture(key, img);
               break;
             } catch (e) {
-              if (url === low || wanted !== id || state.destroyed) throw e;
+              if (url === low || wanted !== request || state.destroyed) throw e;
             }
           }
         }
-        if (wanted === id) {
-          if (state.textures[id]) touchTexture(id);
-          wanted = null;
-          if (id !== tour.pointId || tour.mode !== 'walk') tour.goTo(id, performance.now());
+        if (wanted !== request) return;
+        if (state.textures[key]) touchTexture(key);
+        wanted = null;
+        if (state.styleId !== request.style.id) {
+          // yaw хранится в мировых координатах. Шейдер вычитает новый
+          // центр панорамы из мирового азимута луча ровно один раз.
+          panoMap = request.style.panos;
+          tour.points.forEach(function (pt) {
+            pt.pano = panoMap[pt.id].src;
+            pt.centerAzimuth = panoMap[pt.id].centerAzimuthDeg * Core.DEG;
+          });
+          state.styleId = request.style.id;
         }
+        if (request.walk && (id !== tour.pointId || tour.mode !== 'walk')) tour.goTo(id, performance.now());
       } catch (e) {
-        if (wanted === id) {
+        if (wanted === request) {
           wanted = null;
-          state.error = 'Ошибка загрузки. Выберите комнату ещё раз';
+          state.error = 'Ошибка загрузки. Повторите выбор';
         }
       } finally {
-        delete state.loading[id];
+        delete state.loading[key];
         loading = false;
         if (!state.destroyed) {
           updateHUD();
@@ -841,12 +859,22 @@
         }
       }
     }
-    function visit(id) {
+    function requestPano(id, walk) {
       if (!tour.byId[id]) return;
+      if (wanted && wanted.id === id && wanted.style.id === selected.id && wanted.walk === walk) return;
       state.error = '';
-      wanted = id;
+      wanted = { id: id, style: selected, walk: walk };
       updateHUD();
       pump();
+    }
+    function visit(id) { requestPano(id, true); }
+    function setStyle(style) {
+      if (!style || !tour.points.every(function (pt) {
+        var cfg = style.panos[pt.id];
+        return cfg && cfg.src && Number.isFinite(cfg.centerAzimuthDeg);
+      })) throw Error('Неполный набор панорам');
+      selected = style;
+      requestPano(wanted ? wanted.id : tour.pointId, wanted ? wanted.walk : false);
     }
 
     function updateRoomButtons() {
@@ -892,14 +920,14 @@
           badgeEl.textContent = '2D-план';
           hintEl.textContent = 'Кликните по любой точке камеры на плане, чтобы войти в помещение.';
         } else if (cur && cur.pano) {
-          var loaded = state.textures[cur.id];
+          var loaded = state.textures[activeKey(cur.id)];
           badgeEl.className = 'mht-badge';
           badgeEl.textContent = state.error || (wanted || !loaded ? 'Загрузка…' : loaded.width === 8192 && loaded.height === 4096 ? '8K панорама' : '360° панорама');
           hintEl.textContent = 'Зажмите кнопку мыши для обзора, колесо для зума, клик по кольцу на полу или миникарте для шага.';
         } else {
           badgeEl.className = 'mht-badge pending';
           badgeEl.textContent = 'Архитектурный 3D-макет';
-          hintEl.textContent = 'Сфера 360° этой комнаты в очереди рендера. Показана 3D-сцена с составной мебелью.';
+          hintEl.textContent = 'Выберите точку на плане.';
         }
       }
       var yawDeg = Math.round(Core.yawToAzimuth(tour.cam.yaw) / Core.DEG);
@@ -939,8 +967,8 @@
       gl.clearColor(0.08, 0.11, 0.13, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-      var texA = rp.srcA ? state.textures[rp.srcA] : null;
-      var texB = rp.srcB ? state.textures[rp.srcB] : null;
+      var texA = rp.srcA ? state.textures[activeKey(rp.srcA)] : null;
+      var texB = rp.srcB ? state.textures[activeKey(rp.srcB)] : null;
       var pA = rp.srcA ? tour.byId[rp.srcA] : null;
       var pB = rp.srcB ? tour.byId[rp.srcB] : null;
 
@@ -1016,7 +1044,7 @@
       var activeDhCount = 0;
       for (var si = 0; si < 4; si++) {
         var sp = dhPoints[si] || null;
-        var stex = sp ? state.textures[sp.id] : null;
+        var stex = sp ? state.textures[activeKey(sp.id)] : null;
         var sOn = !!(sp && stex && rp.dhWeight > 0.001);
         if (sOn) activeDhCount++;
         var allowInfo = sOn ? computeRoomAllowVectors(sp, scene, dhPoints, roomsById) : { roomIdx: -99, lo: [0, 0, 0, 0], hi: [0, 0, 0, 0] };
@@ -1391,7 +1419,7 @@
       btn.addEventListener('click', function () {
         wanted = null;
         tour.setMode(btn.dataset.tourMode, performance.now());
-        if (tour.mode === 'walk' && !state.textures[tour.pointId]) visit(tour.pointId);
+        if (tour.mode === 'walk' && (selected.id !== state.styleId || !state.textures[activeKey(tour.pointId)])) visit(tour.pointId);
         updateHUD();
       });
     });
@@ -1436,7 +1464,8 @@
       setDollhouseTextures: function (on) { state.userToggledDh = true; tour.setDollhouseTextures(on); updateHUD(); },
       toggleDollhouseTextures: function () { state.userToggledDh = true; var v = tour.toggleDollhouseTextures(); updateHUD(); return v; },
       getDollhouseTextures: function () { return tour.dollhouseTextures; },
-      uploadPanoImage: function (id, img) { uploadTexture(id, img); updateHUD(); },
+      setStyle: setStyle,
+      uploadPanoImage: function (id, img) { uploadTexture(activeKey(id), img); updateHUD(); },
       renderNow: function (now) { renderFrameOnce(now != null ? now : 0); },
       destroy: function () {
         state.destroyed = true;

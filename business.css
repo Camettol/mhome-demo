@@ -126,3 +126,38 @@ article:hover .glyph circle{transform:translateX(5px)}
   .hero-foot{margin-top:16px}
   .hero .actions a{min-height:44px;padding:8px 10px}
 }
+
+.style-picker{display:flex;position:relative;align-items:center;width:max-content;max-width:100%;min-width:0;gap:3px;padding:4px;border-radius:28px;background:#28241ee6;color:#fff;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.style-picker::-webkit-scrollbar{display:none}
+.style-picker button{display:flex;align-items:center;gap:7px;flex:none;min-height:38px;border:none;border-radius:24px;padding:8px 14px;white-space:nowrap;font:inherit;font-size:14px;font-weight:500;cursor:pointer;background:transparent;color:inherit}
+.style-picker button::before{content:'';width:10px;height:10px;border-radius:50%;background:#eee5d9;box-shadow:0 0 0 1px #211e1733}
+.style-picker button[data-style="S02"]::before{background:#be7354}
+.style-picker button[data-style="S04"]::before{background:#96aea4}
+.style-picker button:hover{background:#ffffff24}
+.style-picker button[aria-pressed="true"]{background:var(--sun);color:#281c13}
+.style-picker button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+.intro .style-picker,#compare .style-picker{margin-bottom:20px}
+.intro .badges{margin-bottom:20px}
+#stage .bar{gap:8px}
+#stage .screen{flex:none}
+@media(max-width:850px){
+  .style-picker button{font-size:13px;padding:8px 11px;gap:5px}
+  #stage .bar{left:10px}
+  #stage .mht-top{top:calc(65px + var(--top,0px));right:10px}
+  #stage .mht-meta{top:50px}
+  .intro .style-picker,.intro .badges{margin-bottom:14px}
+}
+@media(max-width:540px){
+  .hero .badges{display:none}
+  .hero .intro{min-width:0}
+  .style-picker button{font-size:12px;padding:7px 10px}
+}
+
+.style-picker .compact-title{display:none}
+@media(max-width:620px){
+  .intro .style-picker{width:100%}
+  .intro .style-picker button{flex:1 0 auto;justify-content:center;padding:7px 5px}
+  .intro .style-picker button span:first-child{display:none}
+  .intro .style-picker .compact-title{display:inline}
+  .intro .style-picker button::before{width:7px;height:7px}
+}

@@ -169,5 +169,62 @@ window.TOUR_STYLES = [
         "src": "panos/S04/4k/pano-wardrobe.jpg"
       }
     }
+  },
+  {
+    "id": "S05",
+    "title": "Мягкий ар-деко",
+    "ready": true,
+    "panos": {
+      "pano-A": {
+        "centerAzimuthDeg": 120.08415121930983,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S05/8k/pano-A.jpg",
+        "src4k": "panos/S05/4k/pano-A.jpg",
+        "src": "panos/S05/4k/pano-A.jpg"
+      },
+      "pano-B": {
+        "centerAzimuthDeg": 304.88355874526167,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S05/8k/pano-B.jpg",
+        "src4k": "panos/S05/4k/pano-B.jpg",
+        "src": "panos/S05/4k/pano-B.jpg"
+      },
+      "pano-hallway": {
+        "centerAzimuthDeg": 20.17946573297236,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S05/8k/pano-hallway.jpg",
+        "src4k": "panos/S05/4k/pano-hallway.jpg",
+        "src": "panos/S05/4k/pano-hallway.jpg"
+      },
+      "pano-wardrobe": {
+        "centerAzimuthDeg": 279.6598996864327,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S05/8k/pano-wardrobe.jpg",
+        "src4k": "panos/S05/4k/pano-wardrobe.jpg",
+        "src": "panos/S05/4k/pano-wardrobe.jpg"
+      },
+      "pano-bathroom": {
+        "centerAzimuthDeg": 72.81429706794015,
+        "size": [
+          4096,
+          2048
+        ],
+        "src8k": "panos/S05/8k/pano-bathroom.jpg",
+        "src4k": "panos/S05/4k/pano-bathroom.jpg",
+        "src": "panos/S05/4k/pano-bathroom.jpg"
+      }
+    }
   }
 ];

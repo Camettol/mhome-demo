@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const styles=window.TOUR_STYLES, bundle=window.TOUR_BUNDLE;
+const bundle=window.TOUR_BUNDLE;
+const styles=bundle.styleIds.map(id=>window.TOUR_STYLES.find(s=>s.id===id));
 let style=styles[0];
 const scene=TourScene.fromApartment(bundle.apartment,bundle.layout);
 const points=TourViewer.makeTourPoints(scene,style.panos);
@@ -31,6 +32,11 @@ const details={
     ['Светлая столешница, матовые фасады и подвес из тонированного стекла над столом.', '#eee7db','#d0b38b','#ad6646'],
     ['Дубовая тумба, вытянутое зеркало и тёплый оттенок камня.', '#e7dece','#b69472','#5b5148']
   ],
+  S05:[
+    ['Серо-голубые молдинги, изумрудные подушки и парные бра над светлым диваном.', '#758793','#075846','#f1e8de'],
+    ['Жемчужные фасады с филёнками, мраморный фартук и бархатные стулья у окна.', '#f1e8de','#075846','#cbb99d'],
+    ['Круглое зеркало в тонкой раме, широкая столешница и сатиновая латунь.', '#e6e0d9','#cbb99d','#f1e8de']
+  ],
   S04:[
     ['Светлое дерево, мягкий текстиль и графичные детали в дневном свете.', '#f4efe4','#cad3c0','#ca9757'],
     ['Угловая кухня, цветной фартук и компактная обеденная группа у окна.', '#f4efe4','#b1c6c1','#d8b888'],
@@ -47,10 +53,11 @@ for(const group of all('.style-picker')){
     button.type='button';
     button.dataset.style=item.id;
     button.setAttribute('aria-label',item.title);
+    button.title=item.title;
     const title=document.createElement('span'),short=document.createElement('span');
     title.textContent=item.title;
     short.className='compact-title';
-    short.textContent={S01:'Минимализм',S02:'Джапанди',S04:'Сканди'}[item.id];
+    short.textContent={S01:'Минимализм',S02:'Джапанди',S04:'Сканди',S05:'Ар-деко'}[item.id];
     button.append(title,short);
     button.onclick=()=>selectStyle(item);
     group.append(button);
